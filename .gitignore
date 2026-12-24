@@ -1,0 +1,5 @@
+*.bak
+docs/
+hardware/.history
+src/*.bin
+src/zout/
