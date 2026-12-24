@@ -7,6 +7,7 @@ DIY Intel 8080A breadboard computer featuring KiCad schematics and a custom 8080
 ```text
 minibit-8080/
 ├── hardware/        # KiCad project (schematic, symbols, layout)
+├── images/          # Breadboard photos and oscilloscope captures
 ├── src/             # 8080 assembly sources and Makefile
 ├── .gitattributes   # Consistent LF line endings in the repository
 └── .gitignore
@@ -20,6 +21,8 @@ minibit-8080/
 * **Bus Multiplexing:** `74LS245` + `74LS00` + `74LS04` (generates `AD0–AD7` and a centered `ALE` window during T1)
 * **ROM:** `28C256` (32 KB EEPROM)
 * **RAM & I/O:** Intel `P8156` (256-byte SRAM, 3 I/O ports, 14-bit timer)
+
+![minibit-8080 v1 breadboard proof of concept](images/minibit-8080.jpg)
 
 ### Memory Map (v1)
 
@@ -86,6 +89,28 @@ Expected output for `counter.asm` (31 bytes):
    * `src/zout/counter.hex` with *File Format: Intel HEX*, **or**
    * `src/zout/counter.bin` with *File Format: Binary* at buffer address `0x0000`.
 3. Leave unused memory filled with `0xFF` and click **Program**.
+
+---
+
+## Diagnostic 3-State LED Logic Probes
+
+To monitor the 8-bit `PA0–PA7` output (and bus signals during debugging) without loading the TTL/NMOS outputs, I built a set of compact discrete 3-state logic probes. Each probe is free-form (dead-bug) soldered, potted in hot glue for insulation and strain relief, and terminated with two color-coded pins at the base so it plugs straight into the breadboard's `+5 V` and `GND` power rails.
+
+<img src="images/3-state-led-probe.jpg" alt="DIY free-form soldered 3-state LED logic probe potted in hot glue" width="280">
+
+* **Transistor:** `BC172C` NPN (high gain, $h_{FE} \approx 420\text{–}800$) wired as an emitter follower (Collector to `+5 V`)
+* **Input Biasing:** Voltage divider at the Base (`+5 V` to Base, Base to `GND`), with the flying probe lead connected directly to the Base:
+  * **Red / Yellow / Green LEDs:** `100 kΩ` / `100 kΩ` (~2.5 V midpoint, ~50 kΩ input impedance)
+  * **Blue / White LEDs:** `50 kΩ` upper / `100 kΩ` lower (~3.3 V midpoint) to compensate for their higher forward voltage ($V_F$) so they also glow dimly in Hi-Z
+* **Output Stage:** Emitter → LED → `330 Ω` current-limiting resistor → `GND`
+
+| Input State | Base Voltage | LED Behavior |
+|---|---|---|
+| **LOW** (`0 V`) | `0 V` | Off |
+| **Hi-Z / Floating** | `~2.5 V` (`~3.3 V` for Blue/White) | Dimly lit |
+| **HIGH** (`+5 V`) | `+5 V` | Bright |
+
+> **Note:** Intended for 5 V logic levels only—do not probe the `+12 V` clock rails or `-5 V` bias rail directly without adding a series protection resistor to the base lead.
 
 ---
 
