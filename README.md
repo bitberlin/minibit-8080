@@ -121,6 +121,10 @@ To monitor the 8-bit `PA0–PA7` output (and bus signals during debugging) witho
   * **Impact:** Causes short shoot-through current spikes, visible ringing on the clock transitions, and slightly elevated CPU heat dissipation. The system runs stably at ~641 kHz, but this is out of spec.
   * **Planned Fix (v2):** Decode `PHI1` directly from counter state 14 (or 13) using a `74LS138` feeding `U4B` (removing `U4A` and `R2`), guaranteeing a synchronous, non-overlapping dead time (`tD1`) of at least one full master clock period.
 
+![Oscilloscope capture of PHI1, PHI2, and SYNC at 643 kHz](images/scope-clocks.jpg)
+
+*Trace legend: CH1 (Yellow) = `PHI1`, CH2 (Cyan) = `PHI2` (~643 kHz), CH3 (Magenta) = `SYNC` (overlaid HIGH/LOW states because triggering occurs on every `PHI2` rising edge).*
+
 ---
 
 ## Planned Upgrades (v2+)
