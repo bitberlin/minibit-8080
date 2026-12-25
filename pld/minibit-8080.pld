@@ -1,0 +1,37 @@
+GAL16V8
+MINIBIT2
+
+SYNC RCO Q2 Q3 A15 A14 A13 A12 A4 GND
+A3 NC NC CS_UART CE_8156 CE_SRAM ALE_8156 OE_245 STSTB VCC
+
+; 8228 Status Strobe: active LOW in counter state 15 (RCO=1) during T1 (SYNC=1)
+/STSTB   = SYNC * RCO
+
+; 74LS245 bus multiplexer: active LOW during T1 (states 0..14), goes Hi-Z
+; 1 master clock before T2 to prevent bus contention with the 8228
+/OE_245  = SYNC * /RCO
+
+; P8156 Address Latch Enable: centered window in T1 (states 4..7)
+; -> ~400 ns setup before ALE falling edge, ~700 ns hold after at 643 kHz CPU clock
+ALE_8156 = SYNC * /Q3 * Q2
+
+; P8156 Chip Enable (active HIGH): 0xF000 - 0xFFFF (RAM 0xF000-0xF7FF, I/O 0xF800-0xFFFF)
+CE_8156  = A15 * A14 * A13 * A12
+
+; HM62256 SRAM (active LOW): 0x8000 - 0xEFFF (28 KB, excludes 0xF000-0xFFFF)
+/CE_SRAM = A15 * /A14
+         + A15 * /A13
+         + A15 * /A12
+
+; 16550 UART (active LOW): I/O ports 0x00 - 0x07 (8080A mirrors port address on A15..A8)
+; To relocate to e.g. 0x80 - 0x87, simply replace /A15 with A15
+/CS_UART = /A15 * /A14 * /A13 * /A12 * /A3
+
+DESCRIPTION
+
+minibit-8080 v2 glue logic and address decoder for ATF16V8CZ-15PU (U10).
+- Memory 0x0000 - 0x7FFF : 28C256 EEPROM (~CS = A15 directly)
+- Memory 0x8000 - 0xEFFF : HM62256 SRAM (~CE_SRAM)
+- Memory 0xF000 - 0xF7FF : P8156 internal 256-byte SRAM (CE_8156, A11=0)
+- Memory 0xF800 - 0xFFFF : P8156 I/O & Timer registers (CE_8156, A11=1)
+- I/O    0x00   - 0x07   : 16550 UART (~CS_UART + ~I/OR / ~I/OW)

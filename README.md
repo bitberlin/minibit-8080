@@ -1,96 +1,89 @@
 # minibit-8080
 
-DIY Intel 8080A breadboard computer featuring KiCad schematics and a custom 8080 assembly toolchain.
+DIY Intel 8080A breadboard computer featuring KiCad schematics, programmable glue logic (`ATF16V8CZ`), and a reproducible 8080 assembly toolchain.
+
+> **Branch note:** This branch tracks the **v2** redesign (GAL glue logic, 28 KB SRAM, 16550 UART, and non-overlapping clock fix). For the original discrete-logic proof of concept, see tag [`v1.0`](../../tree/v1.0).
+
+![minibit-8080 v1 breadboard proof of concept](images/minibit-8080.jpg)
 
 ## Project Structure
 
 ```text
 minibit-8080/
-├── hardware/        # KiCad project (schematic, symbols, layout)
-├── images/          # Breadboard photos and oscilloscope captures
-├── src/             # 8080 assembly sources and Makefile
+├── hardware/        # KiCad project (schematic, custom symbols, layout)
+├── images/          # Breadboard photos, probes, and oscilloscope captures
+├── pld/             # ATF16V8CZ-15PU source (.pld) and GALasm Makefile
+├── src/             # 8080 assembly sources and zmac Makefile
+├── LICENSE          # MIT License
 ├── .gitattributes   # Consistent LF line endings in the repository
 └── .gitignore
 ```
 
-## Hardware Overview (v1)
+## Hardware Overview (v2)
 
-* **CPU:** Intel/AMD/NS 8080A (`+5 V`, `+12 V`, `-5 V`)
-* **Clock Generator:** `74LS04` RC oscillator + `74LS161` divider (÷16) + `7406` open-collector level shifter for `PHI1`/`PHI2` (12 V)
-* **System Controller:** AMD `P8228` (`~BUSEN` driven by `SYNC`, 10 kΩ pull-ups on `~MEMR`/`~MEMW`)
-* **Bus Multiplexing:** `74LS245` + `74LS00` + `74LS04` (generates `AD0–AD7` and a centered `ALE` window during T1)
-* **ROM:** `28C256` (32 KB EEPROM)
-* **RAM & I/O:** Intel `P8156` (256-byte SRAM, 3 I/O ports, 14-bit timer)
+- **CPU:** Intel/AMD/NS 8080A (`+5 V`, `+12 V`, `-5 V`)
+- **Clock Generator:** `74LS04` RC oscillator + `74LS161` ÷16 counter + `74LS138` 3-to-8 decoder (non-overlapping `PHI1`/`PHI2` with guaranteed dead-time) + `7406` open-collector level shifters (`+12 V`)
+- **System Controller:** AMD `P8228` (`~BUSEN` driven by `SYNC`; `10 kΩ` pull-ups on `~MEMR`, `~MEMW`, `~I/OR`, `~I/OW`)
+- **Glue Logic & Address Decoding:** Atmel/Microchip `ATF16V8CZ-15PU` SPLD (generates `~STSTB`, `~OE_245`, `ALE_8156`, `CE_8156`, `~CE_SRAM`, and `~CS_UART`)
+- **Bus Multiplexing:** `74LS245` (multiplexes `A0–A7` onto `AD0–AD7` for the `P8156` during T1, controlled by `~OE_245`)
+- **ROM:** `28C256` (32 KB parallel EEPROM)
+- **RAM:** `HM62256BLP` (32 KB CMOS SRAM, 28 KB mapped)
+- **Parallel I/O & Timer:** Intel `P8156` (256-byte SRAM, 3 I/O ports, 14-bit timer)
+- **Serial I/O (UART):** `PC16550D` (`16550`) with `1.8432 MHz` crystal oscillator and 3-pin FT232 TTL serial header (`TXD`, `RXD`, `GND`)
 
-![minibit-8080 v1 breadboard proof of concept](images/minibit-8080.jpg)
+### Memory & I/O Map (v2)
 
-### Memory Map (v1)
+| Space | Address Range | Size | Device | Selection / Notes |
+|---|---|---|---|---|
+| Memory | `0x0000 – 0x7FFF` | 32 KB | `28C256` | Boot EEPROM (`~CS = A15` directly, `~WE` tied to `+5 V`) |
+| Memory | `0x8000 – 0xEFFF` | 28 KB | `HM62256` | Main SRAM (`~CE_SRAM` from GAL) |
+| Memory | `0xF000 – 0xF7FF` | 2 KB window (256 B) | `P8156` | Internal SRAM (`CE_8156` from GAL, `IO/~M = A11 = 0`) |
+| Memory | `0xF800 – 0xFFFF` | 2 KB window | `P8156` | I/O & Timer registers (`CE_8156` from GAL, `IO/~M = A11 = 1`) |
+| I/O | `0x00 – 0x07` | 8 ports | `16550` | UART registers (`~CS_UART` from GAL, `~I/OR`, `~I/OW`) |
 
-| Address Range | Device | Description |
-|---|---|---|
-| `0x0000 – 0x7FFF` | `28C256` | Boot EEPROM (`~CS = A15`) |
-| `0x8000 – 0x80FF` | `P8156` | Internal 256-byte SRAM (`CE = A15`, `IO/~M = A14`) |
-| `0xC000 – 0xC005` | `P8156` | Command/Status, Port A/B/C, and Timer registers |
+## Clock Architecture & v1 Overlap Fix
 
----
+In **v1**, `PHI1` was derived from the `74LS161` `RCO` output (state 15) through two `7406` inverter stages while `PHI2` went through a single stage, causing a slight phase overlap (`tD1 < 0`) at the `PHI1↓ → PHI2↑` transition:
 
-## Build Process (8080 Assembly)
+![v1 oscilloscope capture of PHI1, PHI2, and SYNC at 643 kHz](images/scope-clocks.jpg)
 
-The firmware is assembled on Linux or WSL2 (Debian) using the **[`zmac`](https://github.com/gp48k/zmac)** cross-assembler in native Intel 8080 mode (`-8`).
+*v1 reference capture: CH1 (Yellow) = `PHI1`, CH2 (Cyan) = `PHI2` (~643 kHz), CH3 (Magenta) = `SYNC` (overlaid HIGH/LOW states due to triggering on every `PHI2` rising edge).*
 
-### 1. One-Time Prerequisites
+In **v2**, a `74LS138` decodes counter state `13` (`O5`) for `PHI1`, so both `PHI1` and `PHI2` pass through a single `7406` inverter stage with two full master clock cycles of guaranteed dead-time before `PHI2` rises:
+
+| `74LS161` State | `PHI2` (`~Q3`) | `PHI1` (`~O5`) | `RCO` (`~STSTB`) | Function |
+|---|---|---|---|---|
+| `0 – 7` | **HIGH** | LOW | LOW | Active `PHI2` phase |
+| `8 – 12` | LOW | LOW | LOW | Inter-phase pause |
+| `13` | LOW | **HIGH** | LOW | Active `PHI1` pulse |
+| `14` | LOW | LOW | LOW | Non-overlapping dead-time |
+| `15` | LOW | LOW | **HIGH** | Dead-time + `8228` status latch (`~STSTB` during T1) |
+
+## Toolchain & Build
+
+### 1. Glue Logic (`ATF16V8CZ-15PU`)
+
+Requires [`GALasm`](https://github.com/daveho/GALasm) in your `PATH`:
 
 ```bash
-sudo apt update && sudo apt install build-essential bison
-git clone [https://github.com/gp48k/zmac.git](https://github.com/gp48k/zmac.git)
-cd zmac/src
+cd pld
 make
-sudo cp zmac /usr/local/bin/
 ```
 
-### 2. Build Firmware
+This generates `pld/minibit-8080.jed` (2194 fuses). When programming with a TL866II Plus / Xgpro:
+- Select exact device **`ATF16V8CZ @DIP20`** (not `GAL16V8` or `ATF16V8B`).
+- Disable **`LOCK Bit`** (Security Fuse) so the chip remains readable and verifiable.
+
+### 2. Firmware (8080 Assembly)
+
+Requires [`zmac`](http://48k.ca/zmac.html) in your `PATH`:
 
 ```bash
 cd src
 make
 ```
 
-To clean build artifacts:
-
-```bash
-make clean
-```
-
-### 3. Generated Output Files (`src/zout/`)
-
-* **`counter.hex`** – Intel HEX format (ready for direct import into Xgpro)
-* **`counter.bin`** – Raw binary image starting at `0x0000` (copy of `counter.cim`)
-* **`counter.lst`** – Assembly listing with addresses, opcodes, and 8080 clock cycle counts
-
-Verify the binary image:
-
-```bash
-hexdump -C zout/counter.bin
-```
-
-Expected output for `counter.asm` (31 bytes):
-
-```text
-00000000  31 00 81 3e 01 32 00 c0  06 00 78 32 01 c0 04 cd  |1..>.2....x2....|
-00000010  15 00 c3 0a 00 11 ff ff  1b 7a b3 c2 18 00 c9     |.........z.....|
-```
-
----
-
-## Flashing the EEPROM (TL866II Plus / Xgpro)
-
-1. Select the target device **`AT28C256`** in **Xgpro**.
-2. Click **Load** and choose either:
-   * `src/zout/counter.hex` with *File Format: Intel HEX*, **or**
-   * `src/zout/counter.bin` with *File Format: Binary* at buffer address `0x0000`.
-3. Leave unused memory filled with `0xFF` and click **Program**.
-
----
+Burn the resulting binary image to the `28C256` EEPROM starting at `0x0000`.
 
 ## Diagnostic 3-State LED Logic Probes
 
@@ -98,11 +91,11 @@ To monitor the 8-bit `PA0–PA7` output (and bus signals during debugging) witho
 
 <img src="images/3-state-led-probe.jpg" alt="DIY free-form soldered 3-state LED logic probe potted in hot glue" width="280">
 
-* **Transistor:** `BC172C` NPN (high gain, $h_{FE} \approx 420\text{–}800$) wired as an emitter follower (Collector to `+5 V`)
-* **Input Biasing:** Voltage divider at the Base (`+5 V` to Base, Base to `GND`), with the flying probe lead connected directly to the Base:
-  * **Red / Yellow / Green LEDs:** `100 kΩ` / `100 kΩ` (~2.5 V midpoint, ~50 kΩ input impedance)
-  * **Blue / White LEDs:** `50 kΩ` upper / `100 kΩ` lower (~3.3 V midpoint) to compensate for their higher forward voltage ($V_F$) so they also glow dimly in Hi-Z
-* **Output Stage:** Emitter → LED → `330 Ω` current-limiting resistor → `GND`
+- **Transistor:** `BC172C` NPN (high gain, $h_{FE} \approx 420\text{–}800$) wired as an emitter follower (Collector to `+5 V`)
+- **Input Biasing:** Voltage divider at the Base (`+5 V` to Base, Base to `GND`), with the flying probe lead connected directly to the Base:
+  - **Red / Yellow / Green LEDs:** `100 kΩ` / `100 kΩ` (~2.5 V midpoint, ~50 kΩ input impedance)
+  - **Blue / White LEDs:** `50 kΩ` upper / `100 kΩ` lower (~3.3 V midpoint) to compensate for their higher forward voltage ($V_F$) so they also glow dimly in Hi-Z
+- **Output Stage:** Emitter → LED → `330 Ω` current-limiting resistor → `GND`
 
 | Input State | Base Voltage | LED Behavior |
 |---|---|---|
@@ -112,25 +105,6 @@ To monitor the 8-bit `PA0–PA7` output (and bus signals during debugging) witho
 
 > **Note:** Intended for 5 V logic levels only—do not probe the `+12 V` clock rails or `-5 V` bias rail directly without adding a series protection resistor to the base lead.
 
----
+## License
 
-## Known Issues (v1)
-
-* **Brief `PHI1` / `PHI2` Clock Overlap (`tD1 < 0`):** On the `74LS161` counter rollover (`15 → 0`), `PHI1` (falling) and `PHI2` (rising) briefly overlap by ~20–30 ns, crossing at around 8–9 V instead of meeting the 8080A datasheet requirement of `tD1 >= 0 ns`.
-  * **Root Cause:** `PHI1` passes through two open-collector `7406` inverter stages (`U4A` with a 1 kΩ pull-up `R2`, followed by `U4B`), whereas `PHI2` only passes through a single `7406` stage (`U4C`).
-  * **Impact:** Causes short shoot-through current spikes, visible ringing on the clock transitions, and slightly elevated CPU heat dissipation. The system runs stably at ~641 kHz, but this is out of spec.
-  * **Planned Fix (v2):** Decode `PHI1` directly from counter state 14 (or 13) using a `74LS138` feeding `U4B` (removing `U4A` and `R2`), guaranteeing a synchronous, non-overlapping dead time (`tD1`) of at least one full master clock period.
-
-![Oscilloscope capture of PHI1, PHI2, and SYNC at 643 kHz](images/scope-clocks.jpg)
-
-*Trace legend: CH1 (Yellow) = `PHI1`, CH2 (Cyan) = `PHI2` (~643 kHz), CH3 (Magenta) = `SYNC` (overlaid HIGH/LOW states because triggering occurs on every `PHI2` rising edge).*
-
----
-
-## Planned Upgrades (v2+)
-
-* Non-overlapping `PHI1`/`PHI2` dead time (`tD1`) via `74LS138`
-* Replacing discrete glue logic and address decoding with an `ATF16V8CZ-15PU` (GAL16V8)
-* Adding external 32 KB SRAM (`MT5C2568-20`)
-* Serial interface using a `PC16550CN` (`NS16550AFN`) with a `1.8432 MHz` crystal and FT232 (5 V)
-* Integration of `P8253` (PIT) and `P8259A` (PIC)
+This project is licensed under the MIT License—see the [LICENSE](LICENSE) file for details.

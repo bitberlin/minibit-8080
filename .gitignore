@@ -2,5 +2,8 @@
 docs/
 hardware/~*.lck
 hardware/.history
+pld/*.chp
+pld/*.fus
+pld/*.pin
 src/*.bin
 src/zout/
