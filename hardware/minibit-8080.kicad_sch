@@ -7917,6 +7917,12 @@
 		(uuid "83513c66-3566-42b2-8c7a-6396174ffcae")
 	)
 	(junction
+		(at 162.56 133.35)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "83a3d900-cd78-4e3c-8c39-f218bc9d4c6f")
+	)
+	(junction
 		(at 208.28 204.47)
 		(diameter 0)
 		(color 0 0 0 0)
@@ -8017,12 +8023,6 @@
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "eb9e61fb-4d4a-419a-8940-6368d9a9b296")
-	)
-	(junction
-		(at 162.56 133.35)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "f86f4328-f05e-4bda-a0b4-031dc1f74fd4")
 	)
 	(junction
 		(at 180.34 128.27)
@@ -8873,16 +8873,6 @@
 			(type default)
 		)
 		(uuid "029f74c0-e896-49d2-b5ba-6b5b39fbfc11")
-	)
-	(wire
-		(pts
-			(xy 162.56 120.65) (xy 162.56 133.35)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "02b43909-5ce5-400b-8436-88194077de95")
 	)
 	(wire
 		(pts
@@ -10943,6 +10933,16 @@
 			(type default)
 		)
 		(uuid "d3cdc1d6-6c79-4757-95c2-d52125789ba4")
+	)
+	(wire
+		(pts
+			(xy 162.56 120.65) (xy 162.56 133.35)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "d86162cf-436a-4321-8b04-4209b7f1a181")
 	)
 	(wire
 		(pts
@@ -13584,10 +13584,9 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(fields_autoplaced yes)
 		(uuid "25c12cad-3432-4ee8-b706-e1b1e67d4cce")
 		(property "Reference" "R3"
-			(at 165.1 115.5699 0)
+			(at 164.338 114.5539 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -13597,8 +13596,8 @@
 				(justify left)
 			)
 		)
-		(property "Value" "510"
-			(at 165.1 118.1099 0)
+		(property "Value" "375"
+			(at 164.338 116.84 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -13641,6 +13640,17 @@
 				)
 			)
 		)
+		(property "Leistung" "1W"
+			(at 164.338 118.872 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
 		(pin "1"
 			(uuid "ff6abe32-77fb-405e-b22a-ed1b5308887c")
 		)
@@ -13679,7 +13689,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "Serial Port (5V)"
+		(property "Value" "UART (5V)"
 			(at 345.44 205.7399 0)
 			(show_name no)
 			(do_not_autoplace no)
