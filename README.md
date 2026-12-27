@@ -61,16 +61,18 @@ To clean build artifacts:
 make clean
 ```
 
-### 3. Generated Output Files (`src/zout/`)
+### 3. Generated Output Files
 
-* **`counter.hex`** – Intel HEX format (ready for direct import into Xgpro)
-* **`counter.bin`** – Raw binary image starting at `0x0000` (copy of `counter.cim`)
-* **`counter.lst`** – Assembly listing with addresses, opcodes, and 8080 clock cycle counts
+* **`counter.cim`** – Counter on Port A
+* **`minibit-mon.cim`** – POST, Boot LED-Chaser & Wozmon-Style Hex Monitor
+* **`*.hex`** in `src/zout/` – Intel HEX format (ready for direct import into Xgpro)
+* **`*.cim`** in `src/zout/` – Raw binary image starting at `0x0000` (copied to src)
+* **`*.lst`** in `src/zout/` – Assembly listing with addresses, opcodes, and 8080 clock cycle counts
 
 Verify the binary image:
 
 ```bash
-hexdump -C zout/counter.bin
+hexdump -C counter.cim
 ```
 
 Expected output for `counter.asm` (31 bytes):
@@ -87,8 +89,24 @@ Expected output for `counter.asm` (31 bytes):
 1. Select the target device **`AT28C256`** in **Xgpro**.
 2. Click **Load** and choose either:
    * `src/zout/counter.hex` with *File Format: Intel HEX*, **or**
-   * `src/zout/counter.bin` with *File Format: Binary* at buffer address `0x0000`.
+   * `src/counter.cim` with *File Format: Binary* at buffer address `0x0000`.
 3. Leave unused memory filled with `0xFF` and click **Program**.
+
+---
+
+## Wozmon-Style Hex Monitor (Bit-Bang Serial on PC0=TXD, PB0=RXD)
+
+Connect RXD with TXD, TXD with RXD and GND with GND on your serial Adapter (e.g. FT232) and make sure levels are set to 5 Volts!
+Set your terminal program to 2400 baud N-8-1.
+Never connect VCC!
+
+Commands:
+* `ADDR`              Examine byte at ADDR (sets examine & store pointer)
+* `ADDR1.ADDR2`       Hex dump from ADDR1 through ADDR2 (8 bytes/line)
+* `.ADDR2`            Continue hex dump from last address through ADDR2
+* `ADDR: B1 B2 ...`   Write hex bytes starting at ADDR
+* `: B1 B2 ...`       Continue writing from last store address
+* `ADDR R (or R)`     CALL code at ADDR (RET returns cleanly to monitor)
 
 ---
 
