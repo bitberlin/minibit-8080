@@ -1,9 +1,11 @@
 *.bak
 docs/
+hardware/*.dsn
+hardware/*.ses
 hardware/~*.lck
 hardware/.history
 pld/*.chp
 pld/*.fus
 pld/*.pin
-src/*.bin
+src/*.cim
 src/zout/
