@@ -26,7 +26,7 @@ minibit-8080/
 
 ![Oscilloscope capture of PHI1, PHI2 and Clock](images/scope-clocks-v1.1.jpg)
 
-*Trace legend: CH1 (Yellow) = `PHI1`, CH2 (Cyan) = `PHI2` (~1.13 MHz; non overlapping and `PHI1` well above 9 Volts), CH3 (Magenta) = `Clock at Pin 4 from U2` (~ 17.2 MHz).*
+*Trace legend: CH1 (Yellow) = `PHI1`, CH2 (Cyan) = `PHI2` (\~1.13 MHz; non overlapping and `PHI1` well above 9 Volts), CH3 (Magenta) = `Clock at Pin 4 from U2` (\~ 17.2 MHz).*
 
 ### Memory Map (v1.1)
 
@@ -94,19 +94,22 @@ Flash either `counter` or `minibit-mon` to the EEPROM.
 
 ---
 
-## Wozmon-Style Hex Monitor (Bit-Bang Serial on PC0=TXD, PB0=RXD)
+## Wozmon-Style Hex Monitor (Bit-Bang Serial on Port B & C)
 
-Connect RXD with TXD, TXD with RXD and GND with GND on your serial Adapter (e.g. FT232) and make sure levels are set to 5 Volts!
-Set your terminal program to 2400 baud N-8-1.
-Never connect VCC!
+Connect `RXD` (`PB0` on `U7`) to `TXD`, `TXD` (`PC0` on `U7`) to `RXD`, and `GND` to `GND` on your serial adapter (e.g. FT232). Make sure logic levels are set to **5 V** — **never connect VCC!**
 
-Commands:
-* `ADDR`              Examine byte at ADDR (sets examine & store pointer)
-* `ADDR1.ADDR2`       Hex dump from ADDR1 through ADDR2 (8 bytes/line)
-* `.ADDR2`            Continue hex dump from last address through ADDR2
-* `ADDR: B1 B2 ...`   Write hex bytes starting at ADDR
-* `: B1 B2 ...`       Continue writing from last store address
-* `ADDR R (or R)`     CALL code at ADDR (RET returns cleanly to monitor)
+Set your terminal program to **2400 baud, 8N1**.
+
+| Command | Description |
+|---|---|
+| `ADDR` | Examine byte at `ADDR` (sets examine & store pointer) |
+| `ADDR1.ADDR2` | Hex dump from `ADDR1` through `ADDR2` (8 bytes/line) |
+| `.ADDR2` | Continue hex dump from last address through `ADDR2` |
+| `ADDR: B1 B2 ...` | Write hex bytes starting at `ADDR` |
+| `: B1 B2 ...` | Continue writing from last store address |
+| `ADDR R` / `R` | `CALL` code at `ADDR` (`RET` returns cleanly to monitor) |
+
+*(Input controls: `Backspace` deletes last character, `ESC` cancels the current line.)*
 
 ---
 
