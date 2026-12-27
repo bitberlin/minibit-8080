@@ -13,7 +13,7 @@ minibit-8080/
 └── .gitignore
 ```
 
-## Hardware Overview (v1)
+## Hardware Overview (v1.1)
 
 * **CPU:** Intel/AMD/NS 8080A (`+5 V`, `+12 V`, `-5 V`)
 * **Clock Generator:** `74LS04` RC oscillator + `74LS161` divider (÷16) + `74LS138` 3-Line-to-8-Line-Decoder + `7406` open-collector level shifter for `PHI1`/`PHI2` (12 V)
@@ -22,9 +22,13 @@ minibit-8080/
 * **ROM:** `28C256` (32 KB EEPROM)
 * **RAM & I/O:** Intel `P8156` (256-byte SRAM, 3 I/O ports, 14-bit timer) used for 8 LEDs and Bit-Banging UART
 
-![minibit-8080 v1 breadboard proof of concept](images/minibit-8080.jpg)
+![minibit-8080 v1.1 breadboard proof of concept](images/minibit-8080-v1.1.jpg)
 
-### Memory Map (v1)
+![Oscilloscope capture of PHI1, PHI2 and Clock](images/scope-clocks-v1.1.jpg)
+
+*Trace legend: CH1 (Yellow) = `PHI1`, CH2 (Cyan) = `PHI2` (~1.13 MHz; non overlapping and `PHI1` well above 9 Volts), CH3 (Magenta) = `Clock at Pin 4 from U2` (~ 17.2 MHz).*
+
+### Memory Map (v1.1)
 
 | Address Range | Device | Description |
 |---|---|---|
@@ -65,15 +69,9 @@ make clean
 
 * **`counter.cim`** – Counter on Port A
 * **`minibit-mon.cim`** – POST, Boot LED-Chaser & Wozmon-Style Hex Monitor
-* **`*.hex`** in `src/zout/` – Intel HEX format (ready for direct import into Xgpro)
+* **`*.hex`** in `src/zout/` – Intel HEX format
 * **`*.cim`** in `src/zout/` – Raw binary image starting at `0x0000` (copied to src)
 * **`*.lst`** in `src/zout/` – Assembly listing with addresses, opcodes, and 8080 clock cycle counts
-
-Verify the binary image:
-
-```bash
-hexdump -C counter.cim
-```
 
 Expected output for `counter.asm` (31 bytes):
 
@@ -82,14 +80,16 @@ Expected output for `counter.asm` (31 bytes):
 00000010  15 00 c3 0a 00 11 ff ff  1b 7a b3 c2 18 00 c9     |.........z.....|
 ```
 
+Flash either `counter` or `minibit-mon` to the EEPROM.
+
 ---
 
 ## Flashing the EEPROM (TL866II Plus / Xgpro)
 
 1. Select the target device **`AT28C256`** in **Xgpro**.
 2. Click **Load** and choose either:
-   * `src/zout/counter.hex` with *File Format: Intel HEX*, **or**
-   * `src/counter.cim` with *File Format: Binary* at buffer address `0x0000`.
+   * `src/counter.cim` with *File Format: Binary* at buffer address `0x0000` **or**
+   * `src/zout/counter.hex` with *File Format: Intel HEX*.
 3. Leave unused memory filled with `0xFF` and click **Program**.
 
 ---
@@ -132,23 +132,10 @@ To monitor the 8-bit `PA0–PA7` output (and bus signals during debugging) witho
 
 ---
 
-## Known Issues (v1)
-
-* **Brief `PHI1` / `PHI2` Clock Overlap (`tD1 < 0`):** On the `74LS161` counter rollover (`15 → 0`), `PHI1` (falling) and `PHI2` (rising) briefly overlap by ~20–30 ns, crossing at around 8–9 V instead of meeting the 8080A datasheet requirement of `tD1 >= 0 ns`.
-  * **Root Cause:** `PHI1` passes through two open-collector `7406` inverter stages (`U4A` with a 1 kΩ pull-up `R2`, followed by `U4B`), whereas `PHI2` only passes through a single `7406` stage (`U4C`).
-  * **Impact:** Causes short shoot-through current spikes, visible ringing on the clock transitions, and slightly elevated CPU heat dissipation. The system runs stably at ~641 kHz, but this is out of spec.
-  * **Planned Fix (v2):** Decode `PHI1` directly from counter state 14 (or 13) using a `74LS138` feeding `U4B` (removing `U4A` and `R2`), guaranteeing a synchronous, non-overlapping dead time (`tD1`) of at least one full master clock period.
-
-![Oscilloscope capture of PHI1, PHI2, and SYNC at 643 kHz](images/scope-clocks.jpg)
-
-*Trace legend: CH1 (Yellow) = `PHI1`, CH2 (Cyan) = `PHI2` (~643 kHz), CH3 (Magenta) = `SYNC` (overlaid HIGH/LOW states because triggering occurs on every `PHI2` rising edge).*
-
----
-
 ## Planned Upgrades (v2+)
 
-* Non-overlapping `PHI1`/`PHI2` dead time (`tD1`) via `74LS138`
 * Replacing discrete glue logic and address decoding with an `ATF16V8CZ-15PU` (GAL16V8)
 * Adding external 32 KB SRAM (`MT5C2568-20`)
 * Serial interface using a `PC16550CN` (`NS16550AFN`) with a `1.8432 MHz` crystal and FT232 (5 V)
+* Clock generation with a quartz crytal
 * Integration of `P8253` (PIT) and `P8259A` (PIC)
