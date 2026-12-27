@@ -4,6 +4,7 @@ DIY Intel 8080A breadboard computer featuring KiCad schematics, programmable glu
 
 > **Branch note:** This branch tracks the **v2** redesign (GAL glue logic, 28 KB SRAM, 16550 UART, and non-overlapping clock fix). For the original discrete-logic proof of concept, see tag [`v1.0`](../../tree/v1.0).
 
+![minibit-8080 v1.1 breadboard proof of concept](images/minibit-8080-v1.1.jpg)
 ![minibit-8080 v1 breadboard proof of concept](images/minibit-8080.jpg)
 
 ## Project Structure
@@ -49,7 +50,7 @@ In **v1**, `PHI1` was derived from the `74LS161` `RCO` output (state 15) through
 
 *v1 reference capture: CH1 (Yellow) = `PHI1`, CH2 (Cyan) = `PHI2` (~643 kHz), CH3 (Magenta) = `SYNC` (overlaid HIGH/LOW states due to triggering on every `PHI2` rising edge).*
 
-In **v2**, a `74LS138` decodes counter state `13` (`O5`) for `PHI1`, so both `PHI1` and `PHI2` pass through a single `7406` inverter stage with two full master clock cycles of guaranteed dead-time before `PHI2` rises:
+In **v1.1**, a `74LS138` decodes counter state `13` (`O5`) for `PHI1`, so both `PHI1` and `PHI2` pass through a single `7406` inverter stage with two full master clock cycles of guaranteed dead-time before `PHI2` rises:
 
 | `74LS161` State | `PHI2` (`~Q3`) | `PHI1` (`~O5`) | `RCO` (`~STSTB`) | Function |
 |---|---|---|---|---|
@@ -58,6 +59,10 @@ In **v2**, a `74LS138` decodes counter state `13` (`O5`) for `PHI1`, so both `PH
 | `13` | LOW | **HIGH** | LOW | Active `PHI1` pulse |
 | `14` | LOW | LOW | LOW | Non-overlapping dead-time |
 | `15` | LOW | LOW | **HIGH** | Dead-time + `8228` status latch (`~STSTB` during T1) |
+
+![Oscilloscope capture of PHI1, PHI2 and Clock](images/scope-clocks-v1.1.jpg)
+
+*Trace legend: CH1 (Yellow) = `PHI1`, CH2 (Cyan) = `PHI2` (\~1.13 MHz; non overlapping and `PHI1` well above 9 Volts), CH3 (Magenta) = `Clock at Pin 4 from U2` (\~ 17.2 MHz).*
 
 ## Toolchain & Build
 
@@ -83,7 +88,59 @@ cd src
 make
 ```
 
-Burn the resulting binary image to the `28C256` EEPROM starting at `0x0000`.
+To clean build artifacts:
+
+```bash
+make clean
+```
+
+### 3. Generated Output Files
+
+* **`counter.cim`** – Counter on Port A
+* **`minibit-mon.cim`** – POST, Boot LED-Chaser & Wozmon-Style Hex Monitor
+* **`*.hex`** in `src/zout/` – Intel HEX format
+* **`*.cim`** in `src/zout/` – Raw binary image starting at `0x0000` (copied to src)
+* **`*.lst`** in `src/zout/` – Assembly listing with addresses, opcodes, and 8080 clock cycle counts
+
+Expected output for `counter.asm` (31 bytes):
+
+```text
+00000000  31 00 81 3e 01 32 00 c0  06 00 78 32 01 c0 04 cd  |1..>.2....x2....|
+00000010  15 00 c3 0a 00 11 ff ff  1b 7a b3 c2 18 00 c9     |.........z.....|
+```
+
+Flash either `counter` or `minibit-mon` to the EEPROM.
+
+---
+
+## Flashing the EEPROM (TL866II Plus / Xgpro)
+
+1. Select the target device **`AT28C256`** in **Xgpro**.
+2. Click **Load** and choose either:
+   * `src/counter.cim` with *File Format: Binary* at buffer address `0x0000` **or**
+   * `src/zout/counter.hex` with *File Format: Intel HEX*.
+3. Leave unused memory filled with `0xFF` and click **Program**.
+
+---
+
+## Wozmon-Style Hex Monitor (Bit-Bang Serial on Port B & C)
+
+Connect `RXD` (`PB0` on `U7`) to `TXD`, `TXD` (`PC0` on `U7`) to `RXD`, and `GND` to `GND` on your serial adapter (e.g. FT232). Make sure logic levels are set to **5 V** — **never connect VCC!**
+
+Set your terminal program to **2400 baud, 8N1**.
+
+| Command | Description |
+|---|---|
+| `ADDR` | Examine byte at `ADDR` (sets examine & store pointer) |
+| `ADDR1.ADDR2` | Hex dump from `ADDR1` through `ADDR2` (8 bytes/line) |
+| `.ADDR2` | Continue hex dump from last address through `ADDR2` |
+| `ADDR: B1 B2 ...` | Write hex bytes starting at `ADDR` |
+| `: B1 B2 ...` | Continue writing from last store address |
+| `ADDR R` / `R` | `CALL` code at `ADDR` (`RET` returns cleanly to monitor) |
+
+*(Input controls: `Backspace` deletes last character, `ESC` cancels the current line.)*
+
+---
 
 ## Diagnostic 3-State LED Logic Probes
 
@@ -104,6 +161,14 @@ To monitor the 8-bit `PA0–PA7` output (and bus signals during debugging) witho
 | **HIGH** (`+5 V`) | `+5 V` | Bright |
 
 > **Note:** Intended for 5 V logic levels only—do not probe the `+12 V` clock rails or `-5 V` bias rail directly without adding a series protection resistor to the base lead.
+
+## Planned Upgrades (v2+)
+
+* Replacing discrete glue logic and address decoding with an `ATF16V8CZ-15PU` (GAL16V8)
+* Adding external 32 KB SRAM (`MT5C2568-20`)
+* Serial interface using a `PC16550CN` (`NS16550AFN`) with a `1.8432 MHz` crystal and FT232 (5 V)
+* Clock generation with a quartz crytal
+* Integration of `P8253` (PIT) and `P8259A` (PIC)
 
 ## License
 
