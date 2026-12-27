@@ -16,10 +16,10 @@ P8156_PA    EQU P8156_CMD + 1        ; Port A (8x LED probes, Output)
 P8156_PB    EQU P8156_CMD + 2        ; Port B (PB0 = UART RXD, Input)
 P8156_PC    EQU P8156_CMD + 3        ; Port C (PC0 = UART TXD, Output ALT2)
 
-; --- Bit-Bang UART Timing (2400 baud @ 1.17 MHz -> 487.5 T-states/bit) ---
+; --- Bit-Bang UART Timing (2400 baud @ 1.17 MHz -> 470.8 T-states/bit) ---
 ; Formula: BIT_DLY = round((f_CPU / baud - 85) / 15), HALF_DLY = BIT_DLY/2 - 1
-; For 1200 baud @ 1.17 MHz: BIT_DLY = 59, HALF_DLY = 28
-BIT_DLY     EQU 27
+; For 1200 baud @ 1.13 MHz: BIT_DLY = 57, HALF_DLY = 27
+BIT_DLY     EQU 26
 HALF_DLY    EQU 12
 
 ; --- POST Error Codes (Port A + HLT) ---
@@ -35,10 +35,10 @@ CHASER_POS  EQU RAM_BASE + 8         ; Head LED index (0..7)
 CHASER_DIR  EQU RAM_BASE + 9         ; +1 (01H) or -1 (0FFH)
 CHASER_CNT  EQU RAM_BASE + 10        ; Remaining animation steps
 
-PWM_LEVELS  EQU 15                   ; 15 PWM slots (~183 Hz @ 1.17 MHz)
-FRAME_HOLD  EQU 24                   ; ~131 ms per step (1/3 speed @ 1.17 MHz)
-SWEEP_STEPS EQU 29                   ; 2x full back-and-forth (0->7->0->7->0)
-FADE_STEPS  EQU 4                    ; Smooth tail fade-out before monitor
+PWM_LEVELS  EQU 15                   ; 15 slots * 425T (+49T) = 6424T -> ~176 Hz @ 1.13 MHz
+FRAME_HOLD  EQU 24                   ; 24 * 5.68 ms = ~136 ms/step (~4.5 s total boot animation)
+SWEEP_STEPS EQU 29                   ; 1 + 4*7 steps: 2x full back-and-forth (0->7->0->7->0)
+FADE_STEPS  EQU 4                    ; 4 right-shifts fade brightness 15->7->3->1->0
 
 ; --- Wozmon RAM Map (0x80A0..0x80C7; leaves 0x8000..0x809F free for user!) ---
 INBUF       EQU RAM_BASE + 0A0H      ; 32-byte command line buffer

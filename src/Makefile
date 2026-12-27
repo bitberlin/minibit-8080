@@ -3,11 +3,12 @@ ASMFLAGS = -8
 
 .PHONY: all clean
 
-all: zout/counter.bin zout/counter.hex
+all: counter.cim minibit-mon.cim
 
-zout/%.bin zout/%.hex: %.asm
+%.cim: %.asm
 	$(ASM) $(ASMFLAGS) $<
-	cp zout/$*.cim zout/$*.bin
+	cp zout/$*.cim $*.cim
 
 clean:
 	rm -rf zout
+	rm *.cim

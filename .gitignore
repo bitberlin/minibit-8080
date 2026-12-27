@@ -2,5 +2,5 @@
 docs/
 hardware/~*.lck
 hardware/.history
-src/*.bin
+src/*.cim
 src/zout/

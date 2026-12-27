@@ -16,11 +16,11 @@ minibit-8080/
 ## Hardware Overview (v1)
 
 * **CPU:** Intel/AMD/NS 8080A (`+5 V`, `+12 V`, `-5 V`)
-* **Clock Generator:** `74LS04` RC oscillator + `74LS161` divider (÷16) + `7406` open-collector level shifter for `PHI1`/`PHI2` (12 V)
+* **Clock Generator:** `74LS04` RC oscillator + `74LS161` divider (÷16) + `74LS138` 3-Line-to-8-Line-Decoder + `7406` open-collector level shifter for `PHI1`/`PHI2` (12 V)
 * **System Controller:** AMD `P8228` (`~BUSEN` driven by `SYNC`, 10 kΩ pull-ups on `~MEMR`/`~MEMW`)
 * **Bus Multiplexing:** `74LS245` + `74LS00` + `74LS04` (generates `AD0–AD7` and a centered `ALE` window during T1)
 * **ROM:** `28C256` (32 KB EEPROM)
-* **RAM & I/O:** Intel `P8156` (256-byte SRAM, 3 I/O ports, 14-bit timer)
+* **RAM & I/O:** Intel `P8156` (256-byte SRAM, 3 I/O ports, 14-bit timer) used for 8 LEDs and Bit-Banging UART
 
 ![minibit-8080 v1 breadboard proof of concept](images/minibit-8080.jpg)
 
