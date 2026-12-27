@@ -5,7 +5,6 @@ DIY Intel 8080A breadboard computer featuring KiCad schematics, programmable glu
 > **Branch note:** This branch tracks the **v2** redesign (GAL glue logic, 28 KB SRAM, 16550 UART, and non-overlapping clock fix). For the original discrete-logic proof of concept, see tag [`v1.0`](../../tree/v1.0).
 
 ![minibit-8080 v1.1 breadboard proof of concept](images/minibit-8080-v1.1.jpg)
-![minibit-8080 v1 breadboard proof of concept](images/minibit-8080.jpg)
 
 ## Project Structure
 
