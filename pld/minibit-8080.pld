@@ -1,37 +1,65 @@
 GAL16V8
 MINIBIT2
 
-SYNC RCO Q2 Q3 A15 A14 A13 A12 A4 GND
-A3 NC NC CS_UART CE_8156 CE_SRAM ALE_8156 OE_245 STSTB VCC
+A15 A14 A13 A12 A11 SYNC NQ3 ROM_DIS MEM_INH GND
+NC CS_8259A CS_8253 CS_UART CE_8156 CE_SRAM CE_ROM ALE_8156 STSTB VCC
 
-; 8228 Status Strobe: active LOW in counter state 15 (RCO=1) during T1 (SYNC=1)
-/STSTB   = SYNC * RCO
+; 8228 Status Strobe & 74LS245 bus multiplexer enable (active LOW):
+; Active during T1 (SYNC=1) while Johnson counter ~Q3 (NQ3) is HIGH.
+; Rising edge at end of PHI1 latches status in 8228 and disables 74LS245
+; 50 ns before PHI2 rises in T2 (preventing bus contention).
+/STSTB    = SYNC * NQ3
 
-; 74LS245 bus multiplexer: active LOW during T1 (states 0..14), goes Hi-Z
-; 1 master clock before T2 to prevent bus contention with the 8228
-/OE_245  = SYNC * /RCO
+; P8156 Address Latch Enable (active HIGH):
+; Latches A0..A7 (via 74LS245 on DB0..DB7) and CE_8156 on falling edge
+; at the end of PHI1 in T2.
+ALE_8156  = SYNC * NQ3
 
-; P8156 Address Latch Enable: centered window in T1 (states 4..7)
-; -> ~400 ns setup before ALE falling edge, ~700 ns hold after at 643 kHz CPU clock
-ALE_8156 = SYNC * /Q3 * Q2
+; 28C256 Boot EEPROM (active LOW): 0x0000 - 0x3FFF (16 KB window)
+; Enabled after reset (ROM_DIS=0 via 10k pull-down on P8156 PC0),
+; disabled when ROM_DIS=1 (full 64 KB CP/M RAM) or MEM_INH=1 (ISA memory).
+/CE_ROM   = /MEM_INH * /ROM_DIS * /A15 * /A14
 
-; P8156 Chip Enable (active HIGH): 0xF000 - 0xFFFF (RAM 0xF000-0xF7FF, I/O 0xF800-0xFFFF)
-CE_8156  = A15 * A14 * A13 * A12
+; AS6C1008 128 KB SRAM (active LOW, A16=GND -> 64 KB used):
+; 0x4000 - 0xFFFF (48 KB) while ROM_DIS=0, full 0x0000 - 0xFFFF when ROM_DIS=1.
+; Disabled globally when MEM_INH=1 (external ISA memory access).
+/CE_SRAM  = /MEM_INH * ROM_DIS
+          + /MEM_INH * A15
+          + /MEM_INH * A14
 
-; HM62256 SRAM (active LOW): 0x8000 - 0xEFFF (28 KB, excludes 0xF000-0xFFFF)
-/CE_SRAM = A15 * /A14
-         + A15 * /A13
-         + A15 * /A12
+; I/O Decoders (8080A mirrors 8-bit port address on A15..A8 and A7..A0;
+; A15..A11 correspond directly to port bits 7..3).
+; All I/O devices are gated by ~I/OR and ~I/OW.
 
-; 16550 UART (active LOW): I/O ports 0x00 - 0x07 (8080A mirrors port address on A15..A8)
-; To relocate to e.g. 0x80 - 0x87, simply replace /A15 with A15
-/CS_UART = /A15 * /A14 * /A13 * /A12 * /A3
+; P8156 I/O & Timer (active HIGH, IO/~M tied to +5V): I/O ports 0x00 - 0x07
+CE_8156   = /A15 * /A14 * /A13 * /A12 * /A11
+
+; 16550 UART (active LOW): I/O ports 0x08 - 0x0F
+/CS_UART  = /A15 * /A14 * /A13 * /A12 * A11
+
+; 8253 PIT (active LOW): I/O ports 0x10 - 0x13 (mirrored 0x14 - 0x17)
+/CS_8253  = /A15 * /A14 * /A13 * A12 * /A11
+
+; 8259A PIC (active LOW): I/O ports 0x18 - 0x19 (mirrored 0x1A - 0x1F)
+/CS_8259A = /A15 * /A14 * /A13 * A12 * A11
 
 DESCRIPTION
 
-minibit-8080 v2 glue logic and address decoder for ATF16V8CZ-15PU (U10).
-- Memory 0x0000 - 0x7FFF : 28C256 EEPROM (~CS = A15 directly)
-- Memory 0x8000 - 0xEFFF : HM62256 SRAM (~CE_SRAM)
-- Memory 0xF000 - 0xF7FF : P8156 internal 256-byte SRAM (CE_8156, A11=0)
-- Memory 0xF800 - 0xFFFF : P8156 I/O & Timer registers (CE_8156, A11=1)
-- I/O    0x00   - 0x07   : 16550 UART (~CS_UART + ~I/OR / ~I/OW)
+minibit-8080 v2.0 glue logic and address decoder for ATF16V8CZ-15PU (U10).
+Pin 11 (NC) is tied to GND (unused CMOS input).
+Pin 9 (MEM_INH) has a 10k pull-down to GND (active HIGH inhibits ROM & SRAM
+for external ISA/expansion memory accesses).
+
+Memory Map (MEM_INH = 0, ROM_DIS = 0, default after reset):
+- 0x0000 - 0x3FFF : 28C256 EEPROM (16 KB window, ~CE_ROM)
+- 0x4000 - 0xFFFF : AS6C1008 SRAM (48 KB, ~CE_SRAM)
+
+Memory Map (MEM_INH = 0, ROM_DIS = 1, P8156 PC0 = HIGH):
+- 0x0000 - 0xFFFF : AS6C1008 SRAM (full 64 KB for CP/M, ~CE_SRAM)
+
+I/O Port Map (gated by ~I/OR and ~I/OW):
+- 0x00 - 0x07 : P8156 I/O & Timer (CE_8156, PC0 = ROM_DIS)
+- 0x08 - 0x0F : 16550 UART (~CS_UART)
+- 0x10 - 0x17 : 8253 PIT (~CS_8253, active on 0x10 - 0x13)
+- 0x18 - 0x1F : 8259A PIC (~CS_8259A, active on 0x18 - 0x19)
+- 0x20 - 0xFF : Free for expansion / 8-bit ISA bridge (incl. VGA 0xB0 - 0xDF)
